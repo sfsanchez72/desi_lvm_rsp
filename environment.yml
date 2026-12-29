@@ -1,0 +1,17 @@
+name: desi-lvm-rsp
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy
+  - scipy
+  - astropy
+  - matplotlib
+  - pandas
+  - pyarrow
+  - scikit-learn
+  - pyyaml
+  - pytest
+  - jupyterlab
+  - requests
+# Install desi_retriever separately after validating its environment and version.

@@ -1,0 +1,79 @@
+project_name: desi-dr1-lvmdap-rsp
+release: dr1
+vac: iron/v1.0
+catalog_path: data/raw/mwsall-pix-iron.fits
+reference_fits: references/mstar-stlib-cl-12.fits.gz
+selection:
+  # Stage-1 parent-manifest superset (operational): rows with any finite arm S/N > 20 are kept.
+  # The initial "S/N > 20" science requirement is superseded by sn_criterion (D-01, 2026-11-14).
+  sn_threshold: 20.0
+  sn_comparison: '>'
+  sn_criterion:  # D-01 APPROVED 2026-11-14 (docs/DECISIONS.md)
+    arms: [SN_B, SN_R, SN_Z]   # all three must be finite
+    max_threshold: 50.0        # max(SN_B, SN_R, SN_Z) >  max_threshold (strict)
+    min_threshold: 5.0         # min(SN_B, SN_R, SN_Z) >= min_threshold (inclusive)
+  # Approved 2026-11-14 (docs/DECISIONS.md D-02, D-03, D-04, D-26, D-27); applied to the D-01 sample
+  primary_policy: PRIMARY   # PRIMARY == True only; no highest-S/N choice, no Gaia-source de-duplication
+  quality_policy:
+    rvs_warn_zero: true     # RVS_WARN == 0
+    rr_spectype: STAR       # RR_SPECTYPE == 'STAR'
+  parameter_source: RVS     # final parameters + uncertainties from RVS; SP only for consistency checks
+  gaia_requirements:        # Gaia DR3 GSP-Phot, no uncertainty thresholds; no dereddening implied
+    distance_gspphot_gt: 0.0   # DISTANCE_GSPPHOT finite and > 0
+    ag_gspphot_ge: 0.0         # AG_GSPPHOT finite and >= 0
+  sp_consistency:           # cool stars only; values finite, errors finite > 0 in both modes
+    mode: adaptive_plane    # D-41 (user 2026-11-15) supersedes D-27 ("fixed_sigma"): per parameter, local
+                            # median offset m and robust spread s (1.4826 MAD) of SP-RVS in cells of its own
+                            # RVS plane (Teff/log g: Teff, log g; [Fe/H]/[a/Fe]: [Fe/H], [a/Fe]); pass |d-m| <= k_sigma*s
+    k_sigma: 2.0
+    min_n: 30               # calibration rows per cell (finest of three nested levels), else global m, s
+    n_sigma: 3.0            # D-27 fixed_sigma mode only: |SP-RVS| <= n_sigma*sqrt(eSP^2+eRVS^2)
+    teff_test_below_k: 10000.0   # TEFF tested only where RVS TEFF < this (both modes)
+  hot_regime:               # D-28 APPROVED 2026-11-14; applies only to hot stars, cool stars unchanged
+    teff_k: 10000.0         # hot: RVS TEFF >= teff_k, or SP_SUCCESS==1 and SP TEFF >= teff_k
+    sp_sourced_teff_k: 15000.0          # hot_sp: SP_SUCCESS==1 and SP TEFF >= this (beyond RVS grid)
+    sp_sourced_params_from_sp: [TEFF, LOGG]   # hot_sp final TEFF/LOGG from SP; FEH/ALPHAFE from RVS
+    gaia_required: false    # hot stars: no GSP-Phot distance/A_G requirement (carried if present)
+    consistency_required: false   # hot stars: no SP-RVS consistency tests
+    # hot_sp: SP_SUCCESS==1 replaces RVS_WARN==0; STAR, PRIMARY apply; final values finite, errors > 0
+    # hot_rvs: RVS_WARN==0, STAR, PRIMARY; RVS values finite, errors > 0
+  final_edge_cut:           # D-29 APPROVED 2026-11-14; all regimes; reject if any condition holds
+    feh_le: -3.999          # FINAL_FEH <= feh_le   (RVS grid edge -4; pegged fits stored at -3.999...)
+    feh_ge: 0.999           # FINAL_FEH >= feh_ge   (RVS grid edge +1)
+    alphafe_gt: 1.15        # FINAL_ALPHAFE > alphafe_gt (RVS grid edge +1.2)
+    alphafe_lt: -0.39       # FINAL_ALPHAFE < alphafe_lt (RVS grid edge -0.4)
+  hot_low_alpha_cut:        # D-30 APPROVED 2026-11-14; all regimes; reject if BOTH hold
+    teff_gt: 10000.0        # FINAL_TEFF > teff_gt (strict)
+    alphafe_lt: 0.3         # FINAL_ALPHAFE < alphafe_lt (strict)
+coverage:
+  dimensions: [log10_teff, logg, feh, alphafe]
+  method: null  # requires approval after diagnostic plots
+  max_candidates: null
+clustering:
+  method: spectral_nearest_neighbors_baseline
+  n_neighbors: 3
+  n_clusters: null  # 12 is reference only, not final cluster count
+  random_state: 42
+spectra:
+  arms: [B, R, Z]
+  model_family: RVMOD  # model demonstrated in tutorial; verify characteristics
+  observed_and_model_paired: true
+  target_wavelength_grid: {start_angstrom: 3650.0, step_angstrom: 1.0, n_pixels: 6351}
+  rest_frame_policy: null
+  resolution_policy: null
+  normalize_policy: null
+  missing_coverage_policy: null
+outputs:
+  observed: data/processed/desi-dr1-rsp-observed.fits.gz
+  model: data/processed/desi-dr1-rsp-rvsmodel.fits.gz
+  manifest: data/processed/cluster_membership.parquet
+  candidate_manifest: data/interim/desi_dr1_sn_candidates.parquet  # M2 stage-1 S/N-superset (parent)
+  sn_selected_manifest: data/interim/desi_dr1_sn_selected.parquet  # M2 D-01 S/N-selected intermediate sample
+  quality_selected_manifest: data/interim/desi_dr1_quality_selected_d41.parquet  # D-41 candidates (D-27 version kept: desi_dr1_quality_selected.parquet)
+  quality_selection_flags: data/interim/desi_dr1_quality_selection_flags_d41.parquet  # per-row pass flags over the D-01 sample
+  catalog_diagnostics_dir: reports/15_selection_d41   # D-27 diagnostics kept in reports/02_catalog
+catalog_scan:  # operational only (no scientific effect; results are chunk-size invariant)
+  chunk_rows: 500000
+runtime:
+  pilot_n_stars: 100  # operational pilot size, not scientific exclusion
+  threads: 1
