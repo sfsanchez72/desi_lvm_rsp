@@ -7,7 +7,8 @@ accompanying article (Sánchez, in preparation).
 | Product | DOI |
 |---|---|
 | Templates, version 57 | [10.5281/zenodo.25768488](https://doi.org/10.5281/zenodo.25768488) |
-| Input stellar library (22,255 stars) | [10.5281/zenodo.25758539](https://doi.org/10.5281/zenodo.25758539) |
+| Templates with more cool giants, version 60 (not the standard set) | [10.5281/zenodo.25800489](https://doi.org/10.5281/zenodo.25800489) |
+| Input stellar library of version 57 (22,255 stars) | [10.5281/zenodo.25758539](https://doi.org/10.5281/zenodo.25758539) |
 
 The templates can be used without this code.
 
@@ -21,15 +22,15 @@ The templates can be used without this code.
 ## Main steps
 
 1. Selection: `select_catalog.py`, `apply_sn_selection.py`, `apply_quality_selection.py`, `propose_binning.py`
-2. Hot stars: `select_hot_candidates.py`, `select_d56.py`, `select_d57.py`
+2. Hot stars: `select_hot_candidates.py`, `select_d56.py`, `select_d57.py`. Cool giants of version 60: `select_d60.py`
 3. Spectra: `retrieve_pilot.py`, `assemble_pilot.py`
 4. Stars with emission lines: `emission_line_screen.py`, `apply_emission_cut.py`, `select_refill.py`, `apply_refill.py`, `clean_emission.py`, `clean_d57.py`
-5. Templates: `build_two_stage.py`, `apply_wd_cut.py` (version without probable white dwarfs), `validate_two_stage.py`
-6. Tests: `run_mastar_test.py`, `lvm_d57_test.py`, `recovery_test.py`, `recovery_analysis.py`
+5. Templates: `build_two_stage.py`, `apply_wd_cut.py` (version without probable white dwarfs), `validate_two_stage.py`; `build_gap5.py` for the libraries with gaps of 5 or 6 pixels
+6. Tests: `run_mastar_test.py`, `lvm_d57_test.py`, `lvm_d60.py`, `lvm_paper_numbers.py`, `recovery_test.py`, `recovery_analysis.py`
 
 The scripts record the analysis as it was done and are not a general package: several expect the files written by earlier
 steps, which are not included. Labels such as D-57 in the code are the numbers of the decisions taken during the project.
-D-57 is the published version of the templates.
+D-57 is the standard version of the templates and D-60 the set with more cool giants.
 
 ## Installation
 

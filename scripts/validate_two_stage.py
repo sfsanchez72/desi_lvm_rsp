@@ -38,7 +38,8 @@ COOL_GIANT = (np.log10(5000.0), 3.5)          # reports/15: Teff < 5000 K and lo
 
 
 # D-46 limit raised for one set only (user 2026-12-29: D-57 without log g > 6, n = 342)
-GAP_EXCEPTIONS = {("d57tsnowd", 342): 5}
+# and for version 60, n >= 36 (user 2026-12-30); 6 px for its n = 729 (D-61)
+GAP_EXCEPTIONS = {("d57tsnowd", 342): 5, **{(v, n): 5 for v in ("d60ts", "d60tsnowd") for n in (36, 108, 342)}, **{(v, 729): 6 for v in ("d60ts", "d60tsnowd")}}
 
 
 def gap_limit(label, ncl):

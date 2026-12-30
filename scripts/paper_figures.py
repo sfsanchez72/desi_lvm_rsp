@@ -248,9 +248,12 @@ def workflow(out):
     if LABEL == "d57ts":
         steps[2] = "Exclude 663 stars with Hα emission, add the next in rank (226 stars)\nand 784 hot stars of normal gravity: 22,255 stars"
         steps[3] = "2484 bin averages (19,555 stars) + 2700 individual stars\n= 5184 input spectra"
+    if LABEL == "d60ts":
+        steps[2] = "Exclude 663 stars with Hα emission, add the next in rank (226 stars),\n784 hot stars of normal gravity and 351 cool giants: 22,600 stars"
+        steps[3] = "2529 bin averages (19,839 stars) + 2761 individual stars\n= 5290 input spectra"
     fig, ax = plt.subplots(figsize=(W2, 7.4)); fig.subplots_adjust(0, 0, 1, 1)
     ax.axis("off"); ax.set(xlim=(0, 1), ylim=(0, 1))
-    y = (0.88, 0.66, 0.485, 0.31, 0.09); half = (0.095, 0.07, 0.07 if LABEL in ("d56ts", "d57ts") else 0.045, 0.07, 0.07)
+    y = (0.88, 0.66, 0.485, 0.31, 0.09); half = (0.095, 0.07, 0.07 if LABEL in ("d56ts", "d57ts", "d60ts") else 0.045, 0.07, 0.07)
     for yy, s, c in zip(y, steps, (fs.GREY, fs.GREY, fs.VERMILLION, fs.GREY, fs.BLUE)):
         ax.text(0.5, yy, s, ha="center", va="center", fontsize=FS, linespacing=1.3,
                 bbox=dict(boxstyle="round,pad=0.4", fc="white", ec=c, lw=2.2))
@@ -355,6 +358,25 @@ def hot_stars(out):
     fig.tight_layout(pad=0.4, rect=(0, 0, 0.93, 1)); fig.savefig(out / "hot_stars.pdf", dpi=300); plt.close(fig)
 
 
+def cool_giants(out):
+    """D-60: sequence of the added cool giants, with the model of the pipeline that gives their parameters."""
+    import pandas as pd
+    from scipy.ndimage import gaussian_filter1d
+    from desi_lvm_rsp import preprocess as pp
+    S = Path(os.environ.get("DESI_RSP_STORAGE", ".") + "/data/interim/bins_d60_spectra")
+    m = pd.read_parquet(ROOT / "data/interim/desi_dr1_bins_d60.parquet"); m = m[(m.HOT_FLAG & 512) > 0].sort_values("FINAL_TEFF"); m = m[m.SN_B > 25]
+    pick = m.iloc[[int(np.argmin(np.abs(m.FINAL_TEFF.to_numpy() - x))) for x in (3100, 3450, 3550, 3650, 3800, 3950)]]
+    fig, ax = plt.subplots(figsize=(W2, 11)); c = matplotlib.colormaps["plasma"]
+    for k, (_, r) in enumerate(pick.iterrows()):
+        sp = r.TEFF_SOURCE == "SP"; o = pp.process_star(dict(np.load(S / f"star_{int(r.STAR_ID):06d}.npz")), "SPMOD" if sp else "RVMOD", float(r.SP_RV_ADOP if sp else r.RVS_VRAD), ivar_floor=1e-3, sp_linear=True)
+        w, b = o["wave"], o["valid"] & (o["wave"] > 4500) & (o["wave"] < 9000); q = b & (w > 7450) & (w < 7550)
+        for y, col, lw, l in ((o["flux"], c(0.05), 1.5, "observed"), (o["model"], c(0.62), 1.1, "model")):
+            ax.plot(w[b], gaussian_filter1d(y[b], 3) / np.median(y[q]) + 1.0 * k, color=col, lw=lw, label=l if k == 0 else None)
+        ax.text(9030, 1.0 * k + 1.0, f"{r.FINAL_TEFF:.0f} K", va="center", fontsize=FS)
+    ax.set(xlim=(4500, 9000), xlabel="rest-frame wavelength in air (Å)", ylabel="flux / flux at 7500 Å + constant"); ax.legend(loc="upper left", frameon=False)
+    fig.tight_layout(pad=0.4, rect=(0, 0, 0.93, 1)); fig.savefig(out / "cool_giants.pdf", dpi=300); plt.close(fig)
+
+
 def emission_cleaning(out):
     """D-56, D-57: H-alpha and H-beta of the cleaned stars before and after the subtraction of the DAP gas model."""
     import json
@@ -401,7 +423,7 @@ def recovery(out):
     fig.tight_layout(pad=0.4, w_pad=1, rect=(0.01, 0.01, 1, 0.89)); fig.savefig(out / "recovery.pdf", dpi=300); plt.close(fig)
 
 
-FIGS = dict(recovery=recovery, hot_stars=hot_stars, emission_cleaning=emission_cleaning, extinction_slope=extinction_slope, workflow=workflow, corner=corner, extinction=extinction, coverage=coverage, spectra=spectra, pdfs=pdfs,
+FIGS = dict(recovery=recovery, cool_giants=cool_giants, hot_stars=hot_stars, emission_cleaning=emission_cleaning, extinction_slope=extinction_slope, workflow=workflow, corner=corner, extinction=extinction, coverage=coverage, spectra=spectra, pdfs=pdfs,
             resolution=resolution, cap=cap, residuals=residuals)
 
 if __name__ == "__main__":

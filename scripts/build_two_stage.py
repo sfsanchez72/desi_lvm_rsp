@@ -67,7 +67,10 @@ APPROVED = {"65212d9677daf78f2c6ddfc7f5728a05273c0f75848492d99aeeaa56cb8a5718": 
             "e916cd28f67b8b91253a57158049f0d92aafac20d16d0a31966e045fbb691316": "D-48; D-53 refill; D-56 hot stars; D-51 no log g > 6",
             # D-57 (user 2026-12-29): select_d57.py + clean_d57.py, D-56 plus hot stars with four parameters; then D-51
             "58851042ade2ea9503e9ba62f9c8fb2d102bff331948e2268a9f4a3b5abbc517": "D-48 cut; D-53; D-56, D-57 hot stars",
-            "b34ee1562e7946c360df5e5852fe565885c54042076bbe5061249e86b09f7397": "D-48; D-53; D-56, D-57 hot; D-51 no log g > 6"}
+            "b34ee1562e7946c360df5e5852fe565885c54042076bbe5061249e86b09f7397": "D-48; D-53; D-56, D-57 hot; D-51 no log g > 6",
+            # D-60 (user 2026-12-30): select_d60.py, D-57 plus the cool giants; then D-51
+            "3d05a33ba908947d37d4e75529021762489aac4a3509a27daf22c1fc78f92592": "D-48 cut; D-53; D-56, D-57 hot; D-60 cool giants",
+            "7b49d98c96e9261d3376194df758c61d678c9d8523930e16737cb6286b12f99e": "D-48; D-53; D-56, D-57, D-60; D-51 no log g > 6"}
 CANDIDATES = ROOT / "data/interim/desi_dr1_quality_selected_d41.parquet"
 FIXES = {"ivar_floor": 1e-3, "sp_linear": True}      # D-52, D-47 (option --fixes; off reproduces D-48)
 CATALOG = Path(os.environ.get("DESI_MWSALL", "data/raw/mwsall-pix-iron.fits"))
@@ -158,7 +161,8 @@ def _stage1_input(rows):
 
 def worker_inputs(man, a):
     reg = np.asarray(man["REGIME"]).astype(str)
-    src = np.where(reg == "hot_sp", "SPMOD", "RVMOD")
+    # D-60: a cool star with SP parameters also takes the SP model
+    src = np.where((reg == "hot_sp") | ((reg == "cool") & (np.asarray(man["TEFF_SOURCE"]).astype(str) == "SP")), "SPMOD", "RVMOD")
     vel = np.where(src == "SPMOD", np.asarray(man["SP_RV_ADOP"], float), np.asarray(man["RVS_VRAD"], float))
     ext, _ = cat.read_manifest(EXT_MANIFEST)
     ext_by_tid = {int(t): int(e) for t, e in zip(ext["TARGETID"], ext["EXT_ID"])}
