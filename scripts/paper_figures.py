@@ -34,6 +34,7 @@ CAND = ROOT / "data/interim/desi_dr1_quality_selected_d41.parquet"
 W2, W1 = 14.0, 7.0            # canvas widths (in) for full-page and one-column figures, twice the printed size
 FS, TS = 20, 19               # labels/legends and tick labels (pt)
 NS = (4, 12, 36, 108, 342)
+SPN = 12                      # library shown in the figure of spectra (--spectra-n)
 COOL_GIANT = (np.log10(5000.0), 3.5)
 AX = {"TEFF": r"log ($T_{\rm eff}$/K)", "LOGG": r"log $g$", "MET": "[Fe/H]", "ALPHAM": r"[$\alpha$/Fe]"}
 HALO = [pe.Stroke(linewidth=2.2, foreground="white"), pe.Normal()]
@@ -195,7 +196,7 @@ def corner(out):
 
 def spectra(out):
     import validate_two_stage as v; style()              # its import resets the figure style
-    ho, hm = (fits.open(LIB / f"desi-{LABEL}-{s}-cl-12.fits") for s in ("obs", "mod"))
+    ho, hm = (fits.open(LIB / f"desi-{LABEL}-{s}-cl-{SPN}.fits") for s in ("obs", "mod"))
     w = v.wave_of(ho); so, sm, p = ho["SPECTRA"].data, hm["SPECTRA"].data, ho["PARAMETERS"].data
     order = np.argsort(p["TEFF"])[::-1]; pick = order[np.linspace(0, len(order) - 1, 8).astype(int)][::-1]
     fig, axs = plt.subplots(8, 1, figsize=(W2, 18.5), sharex=True)
@@ -405,10 +406,13 @@ def emission_cleaning(out):
     fig.tight_layout(pad=0.4, rect=(0, 0.01, 1, 0.93)); fig.savefig(out / "emission_cleaning.pdf"); plt.close(fig)
 
 
+RECOVERED = "reports/42_referee/recovery_d57/recovered.csv"      # D-62; version 56: reports/33_recovery_d56/recovered.csv
+
+
 def recovery(out):
-    """D-50: recovered against injected parameters of the simulated spectra (reports/33_recovery_d56)."""
+    """D-50: recovered against injected parameters of the simulated spectra (D-62: version 57)."""
     import pandas as pd
-    r = pd.read_csv(ROOT / "reports/33_recovery_d56/recovered.csv"); r = r[r.fitted]
+    r = pd.read_csv(ROOT / RECOVERED); r = r[r.fitted]
     P = [("lteff", AX["TEFF"]), ("logg", AX["LOGG"]), ("feh", AX["MET"]), ("afe", AX["ALPHAM"]), ("av", r"$A_V$ (mag)"), ("v", r"velocity (km s$^{-1}$)")]
     S = [(r.kind == "star", "#BDBDBD", "single stars, S/N = 50"), *(((r.kind == "mix") & (r.sn == s), matplotlib.colormaps["plasma"](x), f"mixtures, S/N = {s}") for s, x in ((5, 0.82), (20, 0.5), (100, 0.08)))]
     fig, ax = plt.subplots(2, 3, figsize=(W2, 9.6))
@@ -429,7 +433,7 @@ FIGS = dict(recovery=recovery, cool_giants=cool_giants, hot_stars=hot_stars, emi
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True); ap.add_argument("--only", nargs="+", choices=FIGS, default=list(FIGS))
-    ap.add_argument("--lib-dir", default=str(LIB)); ap.add_argument("--label", default=LABEL); ap.add_argument("--candidates", default=str(CAND))
-    a = ap.parse_args(); LIB, LABEL, CAND = Path(a.lib_dir), a.label, Path(a.candidates); o = Path(a.out); o.mkdir(parents=True, exist_ok=True); style()
+    ap.add_argument("--lib-dir", default=str(LIB)); ap.add_argument("--label", default=LABEL); ap.add_argument("--spectra-n", type=int, default=SPN); ap.add_argument("--candidates", default=str(CAND))
+    a = ap.parse_args(); SPN = a.spectra_n; LIB, LABEL, CAND = Path(a.lib_dir), a.label, Path(a.candidates); o = Path(a.out); o.mkdir(parents=True, exist_ok=True); style()
     for f in a.only:
         FIGS[f](o); print("wrote", f)

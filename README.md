@@ -8,7 +8,9 @@ accompanying article (Sánchez, in preparation).
 |---|---|
 | Templates, version 57 | [10.5281/zenodo.25768488](https://doi.org/10.5281/zenodo.25768488) |
 | Templates with more cool giants, version 60 (not the standard set) | [10.5281/zenodo.25800489](https://doi.org/10.5281/zenodo.25800489) |
+| Previous templates, version 48 | [10.5281/zenodo.24582771](https://doi.org/10.5281/zenodo.24582771) |
 | Input stellar library of version 57 (22,255 stars) | [10.5281/zenodo.25758539](https://doi.org/10.5281/zenodo.25758539) |
+| MaStar templates with the corrected first wavelength | [10.5281/zenodo.25771943](https://doi.org/10.5281/zenodo.25771943) |
 
 The templates can be used without this code.
 
@@ -16,6 +18,7 @@ The templates can be used without this code.
 
 - `src/desi_lvm_rsp`: functions for the selection, retrieval, processing, extinction and construction of the libraries
 - `scripts`: the steps of the analysis; each file starts with a description of what it does
+- `docs/sphinx`: documentation: products, use with the LVM-DAP, file format, construction, tests and limitations
 - `notebooks`: construction of the templates from the public library of stars, and results of the tests (see `notebooks/README.md`)
 - `tests`: unit tests
 - `config/project.yaml`: limits of the selection
@@ -27,7 +30,8 @@ The templates can be used without this code.
 3. Spectra: `retrieve_pilot.py`, `assemble_pilot.py`
 4. Stars with emission lines: `emission_line_screen.py`, `apply_emission_cut.py`, `select_refill.py`, `apply_refill.py`, `clean_emission.py`, `clean_d57.py`
 5. Templates: `build_two_stage.py`, `apply_wd_cut.py` (version without probable white dwarfs), `validate_two_stage.py`; `build_gap5.py` for the libraries with gaps of 5 or 6 pixels
-6. Tests: `run_mastar_test.py`, `lvm_d57_test.py`, `lvm_d60.py`, `lvm_paper_numbers.py`, `recovery_test.py`, `recovery_analysis.py`
+6. Tests: `run_mastar_test.py`, `lvm_d57_test.py`, `lvm_d60.py`, `lvm_paper_numbers.py`, `recovery_test.py`, `recovery_analysis.py`, `recovery_v57.py`, `recovery_compare.py`,
+   `mastar_templates_test.py`, `desi_templates_test.py`, `symmetric_compare.py`
 
 The scripts record the analysis as it was done and are not a general package: several expect the files written by earlier
 steps, which are not included. Labels such as D-57 in the code are the numbers of the decisions taken during the project.
@@ -39,6 +43,7 @@ D-57 is the standard version of the templates and D-60 the set with more cool gi
 conda env create -f environment.yml
 conda activate desi-lvm-rsp
 python -m pytest
+python -m sphinx -b html docs/sphinx docs/sphinx/_build/html      # documentation
 ```
 
 Tests that need the DESI catalogue, the MaStar library or the LVM-DAP are skipped if these are not available.

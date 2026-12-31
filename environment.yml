@@ -14,4 +14,5 @@ dependencies:
   - pytest
   - jupyterlab
   - requests
+  - sphinx
 # Install desi_retriever separately after validating its environment and version.
