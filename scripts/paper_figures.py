@@ -2,11 +2,12 @@
 """Article figures (RMxAA) with one density colour map and one normalisation per figure.
 
 Presentation only: reads the recorded D-48 libraries, the candidate manifest and the selection flags.  Nothing is
-rebuilt, refitted, reselected or validated.  Density maps use one plasma map (white = zero, yellow = low, dark blue = high):
+rebuilt, refitted, reselected or validated.  Density maps use plasma (empty cells white, dark = low, yellow = high):
   coverage  candidate counts, LogNorm(1, common maximum of both label planes), one colour bar per figure
-  pdfs      each panel divided by its own peak, PowerNorm(0.5, 0, 1), one shared colour bar
+  pdfs      each panel divided by its own peak (below 1 % of it: white), PowerNorm(0.5, 0, 1), one shared colour bar
   corner    star counts, LogNorm(1, common maximum over all twelve panels), one colour bar
-All text is 19-20 pt on a canvas twice the printed width (about 10 pt on the page).
+Same style as the articles of the LVM-DAP (D-65): text of 20 pt on a canvas of 14.4 in, twice the printed width, plasma for
+one-sided quantities, coolwarm for differences, and one pastel palette for points and lines.
 Labels use the article's wording instead of the internal decision codes.
 
   python -I scripts/paper_figures.py --out <dir> [--only workflow corner ...]
@@ -23,16 +24,20 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt                              # noqa: E402
 import matplotlib.patheffects as pe                          # noqa: E402
 from astropy.io import fits                                  # noqa: E402
-from matplotlib.colors import ListedColormap, LogNorm, PowerNorm  # noqa: E402
+from matplotlib.colors import LogNorm, PowerNorm  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src")); sys.path.insert(0, str(ROOT / "scripts"))
 from desi_lvm_rsp import figstyle as fs, library as lib      # noqa: E402
 
+# Palette of the articles of the LVM-DAP; set here, so that the notebooks keep their own colours
+fs.BLUE = fs.SKY = fs.OBS = "#4F9BD9"
+fs.VERMILLION = fs.MOD = "#F0705A"
+fs.GREEN, fs.ORANGE, fs.PURPLE, fs.LIGHT = "#4DB37E", "#F2B134", "#A97FD1", "#D9DCE0"
 LIB, LABEL = ROOT / "data/processed/two_stage_d48", "d48ts"          # --lib-dir, --label
 CAND = ROOT / "data/interim/desi_dr1_quality_selected_d41.parquet"
-W2, W1 = 14.0, 7.0            # canvas widths (in) for full-page and one-column figures, twice the printed size
-FS, TS = 20, 19               # labels/legends and tick labels (pt)
+W2, W1 = 14.4, 7.0            # canvas widths (in) for full-page and one-column figures, twice the printed size
+FS, TS = 20, 20               # labels/legends and tick labels (pt)
 NS = (4, 12, 36, 108, 342)
 SPN = 12                      # library shown in the figure of spectra (--spectra-n)
 COOL_GIANT = (np.log10(5000.0), 3.5)
@@ -41,22 +46,20 @@ HALO = [pe.Stroke(linewidth=2.2, foreground="white"), pe.Normal()]
 
 
 
-def white_plasma(n=256):
-    """Reversed plasma with its lightest eighth blended into white (zero density)."""
-    c = matplotlib.colormaps["plasma_r"](np.linspace(0, 1, n)); k = n // 8
-    f = np.linspace(0, 1, k)[:, None]
-    c[:k, :3] = (1 - f) + f * c[k, :3]
-    return ListedColormap(c, name="white_plasma")
-
-
-CMAP = white_plasma()
+CMAP = "plasma"
 
 
 def style():
     fs.apply(FS)
     plt.rcParams.update({"xtick.labelsize": TS, "ytick.labelsize": TS, "legend.fontsize": FS, "axes.linewidth": 1.4,
                          "xtick.major.width": 1.4, "ytick.major.width": 1.4, "xtick.major.size": 7,
-                         "ytick.major.size": 7, "lines.linewidth": 2.0, "legend.handletextpad": 0.5})
+                         "ytick.major.size": 7, "lines.linewidth": 2.0, "legend.handletextpad": 0.5, "legend.frameon": False,
+                         "savefig.bbox": None, "xtick.major.pad": 7})
+
+
+def label(ax, x, y, text, **k):
+    return ax.text(x, y, text, transform=ax.transAxes, va="top", zorder=10,
+                   bbox=dict(fc="white", ec="none", alpha=0.85, pad=3), **k)
 
 
 def libs():
@@ -99,7 +102,7 @@ def coverage(out):
             if xc == "TEFF":
                 ax.plot([COOL_GIANT[0]] * 2 + [xl[1]], [yl[1]] + [COOL_GIANT[1]] * 2, color=fs.INK, lw=1.8, ls="--", zorder=5)
             ax.set_xlim(*xl); ax.set_ylim(*yl)
-            fs.label_box(ax, 0.04, 0.96, f"n = {n}", fontsize=FS)
+            label(ax, 0.04, 0.96 if xc == "TEFF" else 0.13, f"n = {n}", fontsize=FS)
         for i in (2, 3, 4):
             axs[i].tick_params(labelbottom=True); axs[i].set_xlabel(AX[xc])
         axs[0].set_ylabel(AX[yc]); axs[3].set_ylabel(AX[yc])
@@ -128,10 +131,10 @@ def pdfs(out):
         cube = ho[nm].data
         for col, t in enumerate([None, *pick]):
             ax = axs[row, col]; img = cube.sum(0) if t is None else cube[t]
-            im = ax.imshow(img / img.max(), origin="lower", extent=(*lims[xc], *lims[yc]), aspect="auto",
+            im = ax.imshow(np.ma.masked_less(img / img.max(), 0.01), origin="lower", extent=(*lims[xc], *lims[yc]), aspect="auto",
                            cmap=CMAP, norm=PowerNorm(0.5, 0, 1), interpolation="nearest")
             if t is not None:
-                ax.plot(p[xc][t], p[yc][t], "+", color=fs.BLUE, ms=17, mew=2.8, path_effects=HALO)
+                ax.plot(p[xc][t], p[yc][t], "+", color=fs.INK, ms=17, mew=2.8, path_effects=HALO)
             if row == 0:
                 ax.set_title(f"all {n} templates" if t is None else f"{10 ** p['TEFF'][t]:.0f} K", fontsize=FS, pad=6)
                 ax.invert_xaxis(); ax.invert_yaxis()
@@ -172,7 +175,7 @@ def corner(out):
         for j in range(nd):
             a = ax[i, j]
             if i == j:
-                for (nm, x), col in zip(st, psc.STAGE_COL):
+                for (nm, x), col in zip(st, ("#9AA0A6", fs.ORANGE, fs.BLUE, fs.VERMILLION)):
                     v = x[:, i][np.isfinite(x[:, i])]
                     a.hist(v, bins=e[i], histtype="step", log=True, color=col, lw=2.4, label=f"{nm} ({len(x):,})")
                 a.set_xlim(e[i][0], e[i][-1]); a.set_yticks([1e1, 1e3, 1e5]); a.tick_params(labelleft=False, labelright=True)
@@ -207,7 +210,7 @@ def spectra(out):
         lo, hi = np.nanpercentile(np.r_[so[t], sm[t]] / s, [0.2, 99.8])
         ax.set_ylim(lo - 0.08 * (hi - lo), hi + 0.45 * (hi - lo)); ax.locator_params(axis="y", nbins=4)
         cool = p["TEFF"][t] < np.log10(4000)             # keep the label clear of the curve
-        fs.label_box(ax, 0.01 if cool else 0.99, 0.93, f"{10 ** p['TEFF'][t]:.0f} K,  log g = {p['LOGG'][t]:.2f},  "
+        label(ax, 0.01 if cool else 0.99, 0.93, f"{10 ** p['TEFF'][t]:.0f} K,  log g = {p['LOGG'][t]:.2f},  "
                      f"[Fe/H] = {p['MET'][t]:+.2f}", fontsize=TS, ha="left" if cool else "right")
     h, l = axs[0].get_legend_handles_labels()
     leg = fig.legend(h, l, loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.53, 1.0))
@@ -229,7 +232,7 @@ def residuals(out):
         ax.plot(w, q[1], color=fs.INK, lw=0.9, label="median", rasterized=True)
         ax.axhline(0, color=fs.VERMILLION, lw=1.4)
         ax.set_ylim(-0.25, 0.25); ax.set_yticks([-0.2, 0, 0.2]); ax.set_xlim(3550, 9900)
-        fs.label_box(ax, 0.008, 0.93, f"n = {n}", fontsize=FS)
+        label(ax, 0.985, 0.93, f"n = {n}", fontsize=FS, ha="right")
     axs[0].legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False, borderaxespad=0.1)
     axs[-1].set_xlabel("rest-frame wavelength in air (Å)")
     fig.supylabel("(observed − model) / observed", fontsize=FS, x=0.004)
@@ -303,14 +306,14 @@ def resolution(out):
     ref = json.loads((ROOT / "reports/07_resolution/07_resolution_compare.json").read_text())
 
     def plot(w, mean, rms, eff, L, lw, sci, spec, _):
-        fig, ax = plt.subplots(figsize=(W1, 7.2))
+        fig, ax = plt.subplots(figsize=(W1, 8.8))
         ax.plot(w, np.nanmedian(mean, 0), color=fs.BLUE, lw=2.4, label="templates, native")
         ax.plot(w, np.nanmedian(eff, 0), color=fs.VERMILLION, lw=2.4, label="templates, with resampling")
         for sp, ls in ((1, ":"), (2, "--"), (3, "-.")):
             ax.plot(lw, np.nanmedian(L[sci & (spec == sp)], 0), color=fs.INK, lw=1.8, ls=ls, label=f"LVM spectrograph {sp}")
         ax.set(xlim=(3600, 9800), ylim=(0.5, 0.9), xlabel="wavelength (Å)", ylabel=r"Gaussian width $\sigma$ (Å)")
-        ax.legend(loc="upper center", bbox_to_anchor=(0.45, -0.15), ncol=1, frameon=False)
-        fig.savefig(out / "resolution.pdf"); plt.close(fig)
+        fig.legend(loc="lower center", ncol=1, frameon=False)
+        fig.tight_layout(pad=0.4, rect=(0, 0.27, 1, 1)); fig.savefig(out / "resolution.pdf"); plt.close(fig)
     rc.plot = plot
     with tempfile.TemporaryDirectory() as d:
         rc.main(ROOT / ref["library"], ref["lvm_sframe"], d)
@@ -356,7 +359,7 @@ def hot_stars(out):
         ax.axvline(l, color=fs.BLUE if nm.startswith("He") else fs.GREY, ls=":", lw=1.6, zorder=0)
         ax.text(l, 1.01, nm, transform=ax.get_xaxis_transform(), ha="left", va="bottom", rotation=60, fontsize=TS)
     ax.set(xlim=(4000, 5030), xlabel="rest-frame wavelength in air (Å)", ylabel="flux / continuum + constant")
-    fig.tight_layout(pad=0.4, rect=(0, 0, 0.93, 1)); fig.savefig(out / "hot_stars.pdf", dpi=300); plt.close(fig)
+    fig.tight_layout(pad=0.4); fig.savefig(out / "hot_stars.pdf", dpi=300); plt.close(fig)
 
 
 def cool_giants(out):
@@ -367,15 +370,15 @@ def cool_giants(out):
     S = Path(os.environ.get("DESI_RSP_STORAGE", ".") + "/data/interim/bins_d60_spectra")
     m = pd.read_parquet(ROOT / "data/interim/desi_dr1_bins_d60.parquet"); m = m[(m.HOT_FLAG & 512) > 0].sort_values("FINAL_TEFF"); m = m[m.SN_B > 25]
     pick = m.iloc[[int(np.argmin(np.abs(m.FINAL_TEFF.to_numpy() - x))) for x in (3100, 3450, 3550, 3650, 3800, 3950)]]
-    fig, ax = plt.subplots(figsize=(W2, 11)); c = matplotlib.colormaps["plasma"]
+    fig, ax = plt.subplots(figsize=(W2, 11))
     for k, (_, r) in enumerate(pick.iterrows()):
         sp = r.TEFF_SOURCE == "SP"; o = pp.process_star(dict(np.load(S / f"star_{int(r.STAR_ID):06d}.npz")), "SPMOD" if sp else "RVMOD", float(r.SP_RV_ADOP if sp else r.RVS_VRAD), ivar_floor=1e-3, sp_linear=True)
         w, b = o["wave"], o["valid"] & (o["wave"] > 4500) & (o["wave"] < 9000); q = b & (w > 7450) & (w < 7550)
-        for y, col, lw, l in ((o["flux"], c(0.05), 1.5, "observed"), (o["model"], c(0.62), 1.1, "model")):
+        for y, col, lw, l in ((o["flux"], fs.OBS, 1.8, "observed"), (o["model"], fs.MOD, 1.1, "model")):
             ax.plot(w[b], gaussian_filter1d(y[b], 3) / np.median(y[q]) + 1.0 * k, color=col, lw=lw, label=l if k == 0 else None)
         ax.text(9030, 1.0 * k + 1.0, f"{r.FINAL_TEFF:.0f} K", va="center", fontsize=FS)
     ax.set(xlim=(4500, 9000), xlabel="rest-frame wavelength in air (Å)", ylabel="flux / flux at 7500 Å + constant"); ax.legend(loc="upper left", frameon=False)
-    fig.tight_layout(pad=0.4, rect=(0, 0, 0.93, 1)); fig.savefig(out / "cool_giants.pdf", dpi=300); plt.close(fig)
+    fig.tight_layout(pad=0.4); fig.savefig(out / "cool_giants.pdf", dpi=300); plt.close(fig)
 
 
 def emission_cleaning(out):
@@ -414,7 +417,7 @@ def recovery(out):
     import pandas as pd
     r = pd.read_csv(ROOT / RECOVERED); r = r[r.fitted]
     P = [("lteff", AX["TEFF"]), ("logg", AX["LOGG"]), ("feh", AX["MET"]), ("afe", AX["ALPHAM"]), ("av", r"$A_V$ (mag)"), ("v", r"velocity (km s$^{-1}$)")]
-    S = [(r.kind == "star", "#BDBDBD", "single stars, S/N = 50"), *(((r.kind == "mix") & (r.sn == s), matplotlib.colormaps["plasma"](x), f"mixtures, S/N = {s}") for s, x in ((5, 0.82), (20, 0.5), (100, 0.08)))]
+    S = [(r.kind == "star", "#C3C7CC", "single stars, S/N = 50"), *(((r.kind == "mix") & (r.sn == s), c, f"mixtures, S/N = {s}") for s, c in ((5, fs.ORANGE), (20, fs.VERMILLION), (100, fs.BLUE)))]
     fig, ax = plt.subplots(2, 3, figsize=(W2, 9.6))
     for a, (k, l) in zip(ax.flat, P):
         lo, hi = np.percentile(np.concatenate([r[k], r["r_" + k]]), [0.5, 99.5]); d = 0.05 * (hi - lo); lo, hi = lo - d, hi + d
