@@ -75,14 +75,14 @@ files
 # %% [markdown]
 # ## 2. Recovery of known parameters
 #
-# Simulated LVM spectra of single DESI stars and of mixtures, made with stars that are **not** in the templates, were fitted with the LVM-DAP. This test was done
-# with the previous version of the templates (56) and was not repeated with version 57, which has more hot stars.
+# Simulated LVM spectra of single DESI stars and of mixtures, made with stars that are **not** in the templates, were fitted with the LVM-DAP. These are the
+# fits with version 57 of the templates, those of the article.
 #
 # The stars of the simulations have parameters from the same DESI pipelines as the templates. The test then measures the consistency of the method. Cool giants
-# are not tested, and only two of the stars are hotter than 10,000 K.
+# are not tested, and no star hotter than 10,000 K entered in the simulated spectra.
 
 # %%
-r = pd.read_csv(DATA / "recovery_v56.csv")
+r = pd.read_csv(DATA / "recovery_v57.csv")
 print(int((~r.fitted).sum()), "of", len(r), "spectra without a fit are not used")
 r = r[r.fitted]
 sets = [("single stars, S/N = 50", r[r.kind == "star"], "0.7")] + [(f"mixtures, S/N = {s}", r[(r.kind == "mix") & (r.sn == s)], PLASMA(c)) for s, c in ((5, 0.8), (20, 0.5), (100, 0.1))]
