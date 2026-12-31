@@ -16,6 +16,7 @@ The templates can be used without this code.
 
 - `src/desi_lvm_rsp`: functions for the selection, retrieval, processing, extinction and construction of the libraries
 - `scripts`: the steps of the analysis; each file starts with a description of what it does
+- `notebooks`: construction of the templates from the public library of stars, and results of the tests (see `notebooks/README.md`)
 - `tests`: unit tests
 - `config/project.yaml`: limits of the selection
 
